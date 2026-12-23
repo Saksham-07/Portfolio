@@ -233,7 +233,7 @@ class HoloAbout extends StatelessWidget {
               children: [
                 const _OpenToWork(Colors.green),
                 const SizedBox(height: 14),
-                const Text(aboutName, style: TextStyle(color: _ink, fontSize: 26, fontWeight: FontWeight.w300, letterSpacing: 3)),
+                const Text(aboutName, style: TextStyle(color: _ink, fontSize: 30, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -0.3)),
                 const SizedBox(height: 4),
                 Text(aboutTitle, style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 3)),
                 const SizedBox(height: 16),
@@ -248,6 +248,36 @@ class HoloAbout extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (final (i, s) in aboutStats.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 32, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(s.$1, style: TextStyle(color: accent, fontSize: 28, height: 1.1, fontWeight: FontWeight.w900)))),
+                        const SizedBox(height: 4),
+                        SizedBox(height: 14, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(s.$2, style: const TextStyle(color: _muted, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)))),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _LinkButton('RESUME', accent, openResume),
+              _LinkButton('EMAIL', accent, openEmail),
+              _LinkButton('GITHUB', accent, () => openLink(contactGithub)),
+            ],
           ),
           _Section('PROFILE', accent, const Text(aboutProfile, style: TextStyle(color: _ink, fontSize: 13.5, height: 1.65))),
           _Section(
@@ -450,10 +480,10 @@ class HoloContact extends StatelessWidget {
         children: [
           const Align(alignment: Alignment.centerLeft, child: _OpenToWork(Colors.green)),
           const SizedBox(height: 16),
-          const Text("LET'S BUILD\nSOMETHING", style: TextStyle(color: _ink, fontSize: 30, fontWeight: FontWeight.w300, letterSpacing: 3, height: 1.2)),
+          const Text("LET'S BUILD\nSOMETHING", style: TextStyle(color: _ink, fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -0.3, height: 1.05)),
           const SizedBox(height: 12),
           const Text(
-            'Flutter developer with 2.5+ years shipping a production ERP used on real factory floors. Open to Flutter / mobile roles: on-site, hybrid or remote, and open to relocating.',
+            contactPitch,
             style: TextStyle(color: _muted, fontSize: 13, height: 1.6),
           ),
           const SizedBox(height: 24),
@@ -540,7 +570,7 @@ class _HoloProjectsState extends State<HoloProjects> {
                   maxCrossAxisExtent: 320,
                   mainAxisSpacing: 16,
                   crossAxisSpacing: 16,
-                  childAspectRatio: 0.86,
+                  mainAxisExtent: 270, // fixed, so narrow phone cards still fit their tags
                 ),
                 itemCount: portfolioProjects.length,
                 itemBuilder: (_, i) => _ProjectCard(project: portfolioProjects[i], accent: accent, onTap: () => setState(() => _open = portfolioProjects[i])),

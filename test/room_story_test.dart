@@ -147,7 +147,7 @@ void main() {
       await tester.tap(find.text('PROJECTS')); // the study has a window on its right wall
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
-      final iso = Iso(Size(size.width, size.height - kToolbarHeight));
+      final iso = Iso(Size(size.width, size.height - kToolbarHeight), focus: rooms[1].spawn);
       final spot = iso.p(2.2, 0.45); // right up against the glass
       await tester.tapAt(Offset(spot.dx, spot.dy + kToolbarHeight));
       var fell = false;

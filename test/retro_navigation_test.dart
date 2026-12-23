@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:protfolio/features/retro_os/neo_snake_game.dart';
 import 'package:protfolio/features/retro_os/retro_os_view.dart';
 
 /// What the router tells the browser's history when leaving the retro OS.
@@ -55,5 +56,27 @@ void main() {
     }
     expect(find.text('HOME'), findsOneWidget);
     expect(calls, ['/ replace=true']);
+  });
+
+  testWidgets('a minimised game is paused, and comes back as it was', (tester) async {
+    await open(tester);
+    Future<void> tapAndSettle(Finder f) async {
+      await tester.tap(f);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    await tapAndSettle(find.text('WORK STUFF🤫'));
+    await tapAndSettle(find.text('SNAKE.EXE'));
+    final game = tester.state(find.byType(NeoSnakeGame));
+    await tapAndSettle(find.text('TAP TO START'));
+    expect(find.text('TAP TO START'), findsNothing);
+    await tapAndSettle(find.byIcon(Icons.remove).last); // the front window's minimise button
+    expect(find.byType(NeoSnakeGame), findsNothing);
+    await tester.pump(const Duration(seconds: 5)); // unpaused, he'd hit the wall in about a second
+    await tapAndSettle(find.text('SNAKE.EXE').last); // its taskbar tab
+    expect(tester.state(find.byType(NeoSnakeGame)), same(game));
+    expect(find.textContaining('GAME OVER'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 }

@@ -3,6 +3,8 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import '../../core/portfolio_data.dart';
+import 'contact_window.dart' show openEmail, openLink, openResume;
+import 'widgets/press_box.dart';
 
 const _jobColors = [Color(0xFFFFB6B9), Color(0xFF68D391), Color(0xFFE2E8F0)];
 
@@ -34,18 +36,54 @@ class AboutMeWindow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('SAKSHAM BIR SINGH', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -1)),
+                  const Text(aboutName, style: TextStyle(fontSize: 34, height: 1, fontWeight: FontWeight.w900, letterSpacing: -1.2)),
                   const SizedBox(height: 4),
-                  const Text('APPLICATION DEVELOPER', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+                  const Text(aboutTitle, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
                   const SizedBox(height: 12),
                   Container(height: 4, color: Colors.black),
                   const SizedBox(height: 12),
                   const Text(
-                      '📍 Faridabad, Haryana, India\n✉️ Saksham200111@gmail.com\n📞 +91 8810435497',
+                      '📍 $contactLocation\n✉️ $contactEmail\n📞 $contactPhone',
                       style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, fontFamily: 'monospace', height: 1.5)
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 22),
+
+            // HEADLINE NUMBERS
+            Row(
+              children: [
+                for (final (i, s) in aboutStats.indexed) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const [Color(0xFFF6E05E), Color(0xFFFFB6B9), Color(0xFF68D391)][i],
+                        border: Border.all(color: Colors.black, width: 3),
+                      ),
+                      child: Column(
+                        children: [
+                          SizedBox(height: 32, child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.$1, style: const TextStyle(fontSize: 30, height: 1, fontWeight: FontWeight.w900)))),
+                          const SizedBox(height: 6),
+                          SizedBox(height: 14, child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.$2, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'monospace')))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                _action('RESUME', Icons.download, const Color(0xFFF6E05E), openResume),
+                _action('EMAIL', Icons.alternate_email, const Color(0xFF90CDF4), openEmail),
+                _action('GITHUB', Icons.code, Colors.white, () => openLink(contactGithub)),
+              ],
             ),
             const SizedBox(height: 32),
 
@@ -59,7 +97,7 @@ class AboutMeWindow extends StatelessWidget {
               ),
               child: const Text(
                 aboutProfile,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.5),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.5),
               ),
             ),
             const SizedBox(height: 32),
@@ -126,6 +164,20 @@ class AboutMeWindow extends StatelessWidget {
       ),
     );
   }
+
+  Widget _action(String label, IconData icon, Color color, VoidCallback onTap) => PressBox(
+        onTap: onTap,
+        color: color,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: Colors.black),
+            const SizedBox(width: 8),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, fontFamily: 'monospace')),
+          ],
+        ),
+      );
 
   Widget _buildSectionTitle(String title) {
     return Padding(
@@ -205,7 +257,7 @@ class AboutMeWindow extends StatelessWidget {
               border: Border.all(color: Colors.black, width: 2),
               boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(2, 2))],
             ),
-            child: Text(skill, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 10, fontFamily: 'monospace')),
+            child: Text(skill, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11, fontFamily: 'monospace')),
           )).toList(),
         ),
       ],
@@ -226,7 +278,7 @@ class AboutMeWindow extends StatelessWidget {
           const SizedBox(height: 4),
           Text(tech, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10, fontFamily: 'monospace', color: Colors.black54)),
           const SizedBox(height: 8),
-          Text(desc, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, height: 1.4)),
+          Text(desc, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5, height: 1.45)),
         ],
       ),
     );
@@ -250,7 +302,7 @@ class AboutMeWindow extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.45),
             ),
           ),
         ],

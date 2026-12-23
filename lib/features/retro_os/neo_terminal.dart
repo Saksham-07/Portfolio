@@ -6,16 +6,18 @@ const _green = Color(0xFF68D391);
 
 /// Tiny fake shell: `help` lists the commands. Content mirrors ABOUT_ME.TXT.
 const _commands = <String, String>{
-  'whoami': 'Saksham Bir Singh - Flutter developer, 2.5+ yrs, Faridabad IN.\n'
-      'Ships enterprise mobile/web apps: dashboards, audits, RFID.',
-  'skills': 'Languages : Dart, Python, Java, JavaScript\n'
-      'Frameworks : Flutter, Django, Android\n'
-      'State/Net  : BLoC, Provider, REST, Dio\n'
-      'Tools      : GitHub, SQL Server, RFID, Flask',
+  'whoami': 'Saksham Bir Singh - Flutter developer, 3+ yrs, Faridabad IN.\n'
+      'Builds PPMS: Android + iOS, ~1,400 daily users, 13 factories.',
+  'skills': 'Mobile  : Flutter, Dart, Kotlin, Java, React Native\n'
+      'State   : Riverpod, BLoC, Provider, GetX, Zustand\n'
+      'Data    : REST, Dio, Firebase, Hive, SQLite, RFID/QR\n'
+      'Quality : unit/widget/integration tests, App Store Connect\n'
+      'Other   : TypeScript, Python, Django, SQL, LLM APIs',
   'projects': '1. Merchandising / Enterprise Analytics (Flutter)\n'
-      '2. Quality & Audit Systems (Flutter, BLoC)\n'
+      '2. Quality & Audit Systems (Flutter, Riverpod)\n'
       '3. RFID Inventory Engine (native Android)\n'
-      '4. Brandforge (Django)   5. Velvet Ledger (Flutter)\n'
+      '4. Money Decisions (React Native)\n'
+      '5. Brandforge (Django)   6. Velvet Ledger (Flutter)\n'
       '-> open PROJECTS.EXE for the full tour.',
 };
 

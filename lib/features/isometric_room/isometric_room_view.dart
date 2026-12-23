@@ -67,6 +67,9 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
   double _sit = 0; // 0 standing ... 1 seated
   Offset _sitFrom = Offset.zero; // where he was when he started sitting down
   bool _ignoreHeld = false; // a movement key was already down when E was pressed: don't let it cancel the walk to the seat
+  Offset _look = const Offset(0, 1); // way he's facing
+  final _chipKeys = List.generate(rooms.length, (_) => GlobalKey());
+  int _chipShown = -1; // room whose chip was last scrolled into view
   Act? _playing; // game whose placeholder is shown on the lounge kiosk
   Duration _lastPaint = Duration.zero;
 
@@ -280,6 +283,7 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
     var moved = false;
     if (dist > 0) {
       final step = dir / dist * math.min(_speed * dt, dist);
+      _look = dir / dist;
       final nx = _pos + Offset(step.dx, 0);
       if (_free(nx)) {
         _pos = nx;
@@ -310,7 +314,10 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
     }
 
     final near = _nearest();
-    if (moved || near != _near || moved != _moving) {
+    // nothing happening: still repaint ~20 times a second so stars, plants and screens stay alive
+    final idle = (elapsed - _lastPaint).inMilliseconds > 48 && !MediaQuery.disableAnimationsOf(context);
+    if (moved || near != _near || moved != _moving || idle) {
+      _lastPaint = elapsed;
       setState(() {
         _moving = moved;
         _near = near;
@@ -568,13 +575,20 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
   void _tap(TapDownDetails d) {
     if (_modal || _busy || _seatProp != null || _scene != null || _leaveTo != null) return;
     final iso = _iso!, at = d.localPosition;
-    final door = _def.doors.where((x) => iso.doorBounds(x).contains(at)).firstOrNull;
+    // labels float on top of everything (the last one drawn is in front), so they get the tap first
+    final doorTag = _def.doors.reversed.where((x) => labelRect(iso.size, iso.doorLabel(x), x.label, small: true)?.contains(at) ?? false).firstOrNull;
+    final propTag = doorTag != null
+        ? null
+        : _def.props.reversed
+            .where((o) => o.act != null && o.label != null && (labelRect(iso.size, iso.propLabel(o), o.label!)?.contains(at) ?? false))
+            .firstOrNull;
+    final door = doorTag ?? (propTag != null ? null : _def.doors.where((x) => iso.doorBounds(x).contains(at)).firstOrNull);
     if (door != null) {
       _pending = null;
       _path = _findPath(zone: door.trigger);
       return;
     }
-    final hit = _def.props.where((o) => o.act != null && iso.propBounds(o).contains(at)).toList()
+    final hit = propTag != null ? [propTag] : _def.props.where((o) => o.act != null && iso.propBounds(o).contains(at)).toList()
       ..sort((a, b) => (b.rect.left + b.rect.top).compareTo(a.rect.left + a.rect.top));
     if (hit.isNotEmpty && hit.first.seat != null) {
       _interact(hit.first); // heads straight for the seat
@@ -712,6 +726,27 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
         Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 4,
+        scrolledUnderElevation: 0,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Center(
+              child: OutlinedButton.icon(
+                onPressed: openResume,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: _def.accent.withValues(alpha: 0.12),
+                  side: BorderSide(color: _def.accent.withValues(alpha: 0.7)),
+                  shape: const StadiumBorder(),
+                ),
+                icon: Icon(Icons.download_rounded, size: 17, color: _def.accent),
+                label: const Text('Resume', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+            ),
+          ),
+        ],
         backgroundColor: _bg,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -719,9 +754,9 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_def.name, style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 3, fontSize: 15)),
+            Text(_def.name, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5, fontSize: 18, height: 1.1)),
             Text('0${_room + 1} / 0${rooms.length}  ·  ${_def.topic}',
-                style: TextStyle(fontWeight: FontWeight.w500, letterSpacing: 2, fontSize: 10, color: _def.accent)),
+                style: TextStyle(fontWeight: FontWeight.w500, letterSpacing: 1.2, fontSize: 11, color: _def.accent)),
           ],
         ),
       ),
@@ -746,7 +781,15 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
           return KeyEventResult.ignored;
         },
         child: LayoutBuilder(builder: (context, c) {
-          final iso = _iso = Iso(c.biggest);
+          final iso = _iso = Iso(c.biggest, focus: _pos);
+          final narrow = c.maxWidth < 600;
+          if (_chipShown != _room) {
+            _chipShown = _room;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final chip = _chipKeys[_room].currentContext;
+              if (chip != null && chip.mounted) Scrollable.ensureVisible(chip, alignment: 0.5, duration: const Duration(milliseconds: 250));
+            });
+          }
           return Stack(
             children: [
               Positioned.fill(
@@ -758,7 +801,7 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
                     child: CustomPaint(
                       painter: RoomPainter(iso, _def, _pos, _near, _moving, _t,
                           seat: _activeSeat, sit: Curves.easeInOut.transform(_sit), playing: _playing, pose: _pose,
-                          say: _say, sayAlpha: _sayAlpha),
+                          say: _say, sayAlpha: _sayAlpha, look: _look, dpr: MediaQuery.devicePixelRatioOf(context)),
                     ),
                   ),
                 ),
@@ -827,17 +870,37 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
                                   height: 30,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(color: _def.accent, borderRadius: BorderRadius.circular(9)),
-                                  child: const Text('E', style: TextStyle(color: Color(0xFF06121A), fontWeight: FontWeight.w900)),
+                                  child: narrow
+                                      ? const Icon(Icons.touch_app_rounded, size: 18, color: Color(0xFF06121A))
+                                      : const Text('E', style: TextStyle(color: Color(0xFF06121A), fontWeight: FontWeight.w900)),
                                 ),
                                 const SizedBox(width: 12),
-                                Text('PRESS E: ${_near!.label}',
+                                Text('OPEN ${_near!.label}',
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: 1.4)),
                               ],
                             ),
                           ),
                         )
-                      : const Text('WASD / ARROWS / TAP TO WALK  ·  E TO INTERACT  ·  WALK INTO DOORS',
-                          textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 10.5, letterSpacing: 1.2)),
+                      : _glass(
+                          radius: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: narrow
+                                ? [Flexible(child: _hint('Tap to walk, or tap a label to open it'))]
+                                : [
+                                    for (final k in ['W', 'A', 'S', 'D']) _keycap(k),
+                                    _hint('or click to walk'),
+                                    const SizedBox(width: 18),
+                                    _keycap('E'),
+                                    _hint('open'),
+                                    const SizedBox(width: 18),
+                                    Icon(Icons.door_front_door_outlined, size: 17, color: _def.accent),
+                                    const SizedBox(width: 5),
+                                    _hint('walk into doors'),
+                                  ],
+                          ),
+                        ),
                 ),
               ),
               // door transition veil
@@ -885,10 +948,32 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
     );
   }
 
+  Widget _hint(String text) => Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Text(text, style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w500)),
+      );
+
+  Widget _keycap(String k) => Container(
+        width: 23,
+        height: 23,
+        margin: const EdgeInsets.only(right: 3),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFF1B2437),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.white24),
+          boxShadow: const [BoxShadow(color: Colors.black54, offset: Offset(0, 2))],
+        ),
+        child: Text(k, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'monospace')),
+      );
+
+  static const _chipIcons = [Icons.person_rounded, Icons.work_rounded, Icons.mail_rounded, Icons.sports_esports_rounded, Icons.bed_rounded];
+
   Widget _chip(int i) {
     final active = i == _room;
     final accent = rooms[i].accent;
     return GestureDetector(
+      key: _chipKeys[i],
       onTap: () => active ? null : _enter(i, rooms[i].spawn),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -897,9 +982,15 @@ class _IsometricRoomViewState extends State<IsometricRoomView> with SingleTicker
           border: active ? accent : null,
           glow: active,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          child: Text(rooms[i].topic,
-              style: TextStyle(
-                  color: active ? Colors.white : Colors.white60, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 1.6)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_chipIcons[i], size: 15, color: active ? accent : Colors.white60),
+              const SizedBox(width: 7),
+              Text(rooms[i].topic,
+                  style: TextStyle(color: active ? Colors.white : Colors.white70, fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 0.8)),
+            ],
+          ),
         ),
       ),
     );

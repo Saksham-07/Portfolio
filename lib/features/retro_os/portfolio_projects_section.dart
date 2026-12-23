@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:iconsax/iconsax.dart';
 import 'package:video_player/video_player.dart';
 
 import 'contact_window.dart' show openLink;
@@ -12,9 +11,9 @@ final List<ProjectModule> portfolioProjects = [
   ProjectModule(
     title: 'Merchandising Analytics',
     subtitle: 'Order, Buyer & Shipment Intelligence',
-    icon: Iconsax.box,
+    icon: Icons.inventory_2_outlined,
     color: const Color(0xFFFBD38D), // Retro Orange
-    techStack: ['Flutter', 'CustomPainter', 'REST APIs', 'Dart'],
+    techStack: ['Flutter', 'Riverpod', 'CustomPainter', 'REST APIs'],
     description: 'The command centre for an export garment business: every order, buyer and shipment in one '
         'screen. Merchandisers filter by financial year, team or order number and drill from company-wide '
         'totals down to a single style — replacing a stack of daily Excel reports. '
@@ -30,15 +29,15 @@ final List<ProjectModule> portfolioProjects = [
   ProjectModule(
     title: 'Enterprise Analytics',
     subtitle: 'Finance, Budget vs Actual & Sales Dashboards',
-    icon: Iconsax.chart_2,
+    icon: Icons.insert_chart_outlined,
     color: const Color(0xFF90CDF4), // Retro Blue
-    techStack: ['Flutter', 'Custom Painters', 'REST APIs', 'SQL', 'Provider'],
+    techStack: ['Flutter', 'Riverpod', 'CustomPainter', 'REST APIs', 'SQL'],
     description: 'Finance dashboards built for leadership: Budget vs Actual margins by buyer, a finance overview, '
         'sales turnover and sales comparison — turning raw ERP data into decisions on a phone.',
     highlights: [
       'Built Budget vs Actual views comparing booked, actual and net margin per buyer (the KPI wheel in UI_LAB comes from here).',
       'Shipped Finance Dashboard, Sales Turnover and Sales Comparison modules for management reviews.',
-      'Developed custom-painted chart widgets for smooth, library-free rendering.',
+      'Developed custom-painted chart widgets, including the KPI wheel, for smooth animation on phones.',
       'Structured SQL stored procedures to aggregate financial data quickly.',
     ],
     screenshots: const ['assets/screenshots/ppms_budgetvsact1.jpg', 'assets/screenshots/ppms_budgetvsact2.jpg', 'assets/screenshots/ppms_financeDash1.jpg', 'assets/screenshots/ppms_financeDash2.jpg'],
@@ -46,25 +45,26 @@ final List<ProjectModule> portfolioProjects = [
   ProjectModule(
     title: 'Quality & Audit Systems',
     subtitle: 'Multi-Stage Garment Audits & Machine Repair',
-    icon: Iconsax.scan_barcode,
+    icon: Icons.qr_code_scanner,
     color: const Color(0xFFFFB6B9), // Retro Pink
-    techStack: ['Flutter', 'Provider', 'BLoC', 'Offline-First Sync', 'Flask'],
+    techStack: ['Flutter', 'Riverpod', 'Provider', 'REST APIs', 'Flask'],
     description: 'Factory-floor apps for quality inspectors and maintenance crews. Defects are logged at every '
         'stage of production, and broken machines go through a tracked request-and-approval pipeline.',
     highlights: [
       'Built audit flows for every production stage: Sampling, Sewing, Finishing, End-Line and Fabric audits.',
+      'Sped up defect logging by 50%+ while enforcing export-grade QA standards.',
       'Created a machine repair workflow — raise a request by unit/line/machine, approve, and track to closure.',
       'Designed multi-step forms with strict validation that floor staff can finish in seconds.',
-      'Kept the UI responsive during heavy data sync on shared factory devices.',
+      'Kept the UI responsive while loading heavy audit data on shared factory devices.',
     ],
     screenshots: const ['assets/screenshots/ppms_audit.jpg', 'assets/screenshots/ppms_endlineaudit.jpg', 'assets/screenshots/ppms_endauditreport.jpg'],
   ),
   ProjectModule(
     title: 'ESS & HR Operations',
     subtitle: 'Self-Service, Gate Pass & Skill Matrix',
-    icon: Iconsax.profile_2user,
+    icon: Icons.people_outline,
     color: const Color(0xFFF6E05E), // Retro Yellow
-    techStack: ['Flutter', 'BLoC', 'Python Flask', 'SQL Server', 'Provider'],
+    techStack: ['Flutter', 'Riverpod', 'Python Flask', 'SQL Server'],
     description: 'Employee self-service for a large workforce with role-based access: leaves, attendance, '
         'payslips and approvals for employees, with oversight tools for HR and management.',
     highlights: [
@@ -79,7 +79,7 @@ final List<ProjectModule> portfolioProjects = [
   ProjectModule(
     title: 'RFID Inventory Engine',
     subtitle: 'Native Android App for Zebra RFD40 Readers',
-    icon: Iconsax.cpu_charge,
+    icon: Icons.memory,
     color: const Color(0xFF68D391), // Retro Green
     techStack: ['Java', 'Android SDK', 'Zebra RFID SDK', 'Bluetooth', 'OkHttp', 'REST APIs'],
     description: 'A native Android app that pairs with a Zebra RFD40 UHF RFID reader over Bluetooth and verifies '
@@ -95,8 +95,8 @@ final List<ProjectModule> portfolioProjects = [
       'Gated each mode behind server-side user rights, with login and unit-specific reader lists.',
     ],
     screenshots: const [
-      'assets/screenshots/rfid_login.jpg',
       'assets/screenshots/rfid_reader.jpg',
+      'assets/screenshots/rfid_login.jpg',
       'assets/screenshots/rfid_setup.jpg',
       'assets/screenshots/rfid_validated.jpg',
       'assets/screenshots/rfid_validated2.jpg',
@@ -106,7 +106,7 @@ final List<ProjectModule> portfolioProjects = [
   ProjectModule(
     title: 'Workforce Welfare',
     subtitle: 'Welfare Tracker, Feedback & Meetings',
-    icon: Iconsax.heart,
+    icon: Icons.favorite_border,
     color: const Color(0xFFFEB2B2), // Retro Coral
     techStack: ['Flutter', 'REST APIs', 'File Uploads', 'Dart'],
     description: 'Tools that give factory workers a voice. Group heads collect feedback from their teams, '
@@ -120,9 +120,27 @@ final List<ProjectModule> portfolioProjects = [
     screenshots: const ['assets/screenshots/ppms_welfareTracker.jpg', 'assets/screenshots/ppms_meetingFeedback.jpg'],
   ),
   ProjectModule(
+    title: 'Money Decisions',
+    subtitle: 'Commute, Rent vs Buy & FD vs SIP vs Gold',
+    icon: Icons.calculate_outlined,
+    color: const Color(0xFFA3BFFA), // Retro Indigo
+    techStack: ['React Native', 'TypeScript', 'Expo', 'Zustand', 'Reanimated', 'SVG Charts'],
+    description: 'Three everyday money decisions for India, worked out with real numbers: car, cab or metro; renting '
+        'or buying a home; and fixed deposit, mutual fund or gold. One codebase for iOS and Android, open source.',
+    highlights: [
+      'Wrote the finance engine as pure, unit-tested TypeScript, separate from the UI: EMIs, taxes, inflation and break-even.',
+      'Built "Buying would win if…": bisection on the engine finds the exact home growth, rent or return that flips the verdict.',
+      'Pulled live mutual-fund NAV history, cached for a day, with a bundled fallback so it still works offline.',
+      'Hand-built the SVG charts: drag to explore, a break-even marker, and lines that morph to inflation-adjusted values.',
+      'Ran animations on the UI thread with Reanimated, and respected the system Reduce Motion setting.',
+    ],
+    screenshots: const ['assets/screenshots/money_home.jpg', 'assets/screenshots/money_rent.jpg', 'assets/screenshots/money_flip.jpg', 'assets/screenshots/money_invest.jpg', 'assets/screenshots/money_commute.jpg', 'assets/screenshots/money_dark.jpg'],
+    repoUrl: 'https://github.com/Saksham-07/money-decisions',
+  ),
+  ProjectModule(
     title: 'Brandforge',
     subtitle: 'Logo Studio & Animation Gallery',
-    icon: Iconsax.magic_star,
+    icon: Icons.auto_awesome_outlined,
     color: const Color(0xFFB794F4), // Retro Purple
     techStack: ['Django', 'Python', 'SQLite', 'Icon APIs', 'JavaScript'],
     description: 'A web-based logo studio that generates a live "Your Brand" wordmark preview across dozens of '
@@ -144,7 +162,7 @@ final List<ProjectModule> portfolioProjects = [
   ProjectModule(
     title: 'Velvet Ledger',
     subtitle: 'Offline Personal Ledger & Expense Tracker',
-    icon: Iconsax.wallet_2,
+    icon: Icons.account_balance_wallet_outlined,
     color: const Color(0xFF81E6D9), // Retro Teal
     techStack: ['Flutter', 'Provider', 'SQLite', 'Dart'],
     description: 'A personal-finance app, built end to end: track who owes you and who you owe, log daily '
@@ -182,7 +200,7 @@ class _PortfolioProjectsSectionState extends State<PortfolioProjectsSection> {
         // MAIN GRID VIEW
         Container(
           color: const Color(0xFFF4EFE6), // Retro background
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+          padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 600 ? 14 : 24, 0, MediaQuery.sizeOf(context).width < 600 ? 14 : 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -196,6 +214,7 @@ class _PortfolioProjectsSectionState extends State<PortfolioProjectsSection> {
                     final tileWidth = (box.maxWidth - (columns - 1) * gap) / columns;
                     return GridView.builder(
                       physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(vertical: 24),
                       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                         maxCrossAxisExtent: maxTile, // Maximum width of a single card
                         crossAxisSpacing: gap,
@@ -222,7 +241,7 @@ class _PortfolioProjectsSectionState extends State<PortfolioProjectsSection> {
               child: Container(
                 color: Colors.black.withValues(alpha: 0.6), // Harsh overlay, no blur
                 alignment: Alignment.center,
-                padding: const EdgeInsets.all(24.0),
+                padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 10 : 24),
                 child: GestureDetector(
                   onTap: () {}, // Prevent taps from closing the modal
                   child: _buildBrutalistDetailsCard(_selectedProject!),
@@ -310,8 +329,8 @@ class _PortfolioProjectsSectionState extends State<PortfolioProjectsSection> {
                       const SizedBox(height: 10),
                       Expanded(
                         child: Container(
-                          color: project.color.withValues(alpha: 0.12),
-                          child: Center(child: _MiniPhoneFrame(project: project, variant: index)),
+                          color: project.color.withValues(alpha: 0.35),
+                          child: _TilePreview(project: project),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -368,11 +387,11 @@ class _PortfolioProjectsSectionState extends State<PortfolioProjectsSection> {
                 Expanded(
                   child: Text(
                     project.title.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 20,
+                    style: TextStyle(
+                      fontSize: MediaQuery.sizeOf(context).width < 600 ? 17 : 22,
                       fontWeight: FontWeight.w900,
                       color: Colors.black,
-                      letterSpacing: 1.5,
+                      height: 1.1,
                     ),
                   ),
                 ),
@@ -396,7 +415,7 @@ class _PortfolioProjectsSectionState extends State<PortfolioProjectsSection> {
           // Body Content
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32.0),
+              padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 32),
               physics: const BouncingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,6 +611,32 @@ class ProjectModule {
     this.repoUrl,
     this.liveUrl,
   });
+}
+
+/// Tile art: a phone big enough to read, sliding out of the bottom of the frame (web projects show whole).
+class _TilePreview extends StatelessWidget {
+  const _TilePreview({required this.project});
+  final ProjectModule project;
+
+  @override
+  Widget build(BuildContext context) {
+    if (project.deviceFrame == DeviceFrame.desktop) {
+      return Padding(padding: const EdgeInsets.all(8), child: Center(child: _MiniPhoneFrame(project: project, variant: 0)));
+    }
+    return LayoutBuilder(builder: (context, box) {
+      final w = (box.maxWidth * 0.62).clamp(120.0, 230.0);
+      return ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topCenter,
+          maxHeight: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: SizedBox(width: w, child: _MiniPhoneFrame(project: project, variant: 0)),
+          ),
+        ),
+      );
+    });
+  }
 }
 
 /// Retro device frame used as a screenshot stand-in: a phone bezel for

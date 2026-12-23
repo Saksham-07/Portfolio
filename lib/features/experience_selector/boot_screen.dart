@@ -68,7 +68,7 @@ class _BootScreenState extends State<BootScreen> {
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 1.5),
             ),
           ),
-          Container(
+          if (MediaQuery.sizeOf(context).width >= 600) Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
               color: const Color(0xFFF6E05E),
@@ -161,6 +161,8 @@ class _RetroBrutalistSide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // phones: just the title and the button, so the way in is never below the fold
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -178,7 +180,7 @@ class _RetroBrutalistSide extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(28),
+                padding: EdgeInsets.all(phone ? 16 : 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -192,20 +194,20 @@ class _RetroBrutalistSide extends StatelessWidget {
                           Text(
                             'RETRO OS',
                             style: TextStyle(
-                              fontSize: 48, fontWeight: FontWeight.w900, height: 1.1, letterSpacing: -1,
+                              fontSize: phone ? 38 : 48, fontWeight: FontWeight.w900, height: 1.1, letterSpacing: -1,
                               shadows: [
                                 const Shadow(color: Colors.white, offset: Offset(3, 3)),
                                 const Shadow(color: Colors.black, offset: Offset(4, 4)),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          const Text('Interactive 1995 desktop with draggable windows and taskbar.', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          if (!phone) const SizedBox(height: 12),
+                          if (!phone) const Text('Interactive 1995 desktop with draggable windows and taskbar.', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    Row(
+                    if (!phone) const SizedBox(height: 24),
+                    if (!phone) Row(
                       children: [
                         Expanded(child: _NeoBrutalistCard(color: const Color(0xFFFFB6B9), child: const Center(child: Text('DRAGGABLE\nUI', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14))))),
                         const SizedBox(width: 24),
@@ -220,10 +222,10 @@ class _RetroBrutalistSide extends StatelessWidget {
             ),
 
             // 🚀 FIXED HEIGHT ENDLESS RUNNER (No more layout collapsing)
-            const SizedBox(
-              height: 180,
+            SizedBox(
+              height: phone ? 110 : 180,
               width: double.infinity,
-              child: _AutoRunner(),
+              child: const _AutoRunner(),
             ),
           ],
         ),
@@ -1330,10 +1332,10 @@ class _SpatialRoomSideState extends State<_SpatialRoomSide> with SingleTickerPro
   }
 
   Widget _buildDepthSortedCarousel(double time) {
-    const double radius = 175.0;
+    final radius = math.min(175.0, MediaQuery.sizeOf(context).width * 0.16); // stay inside a phone screen
     final cards = [
-      _CarouselItemData(badge: 'EXPERIENCE', title: '2.5 YRS APP DEV', icon: Icons.code, color: Colors.cyanAccent),
-      _CarouselItemData(badge: 'TECH_STACK', title: 'FLUTTER / FLASK / SQL', icon: Icons.layers, color: Colors.purpleAccent),
+      _CarouselItemData(badge: 'EXPERIENCE', title: '3+ YRS APP DEV', icon: Icons.code, color: Colors.cyanAccent),
+      _CarouselItemData(badge: 'TECH_STACK', title: 'FLUTTER / KOTLIN', icon: Icons.layers, color: Colors.purpleAccent),
       _CarouselItemData(badge: 'STATUS', title: 'OPEN TO RELOCATE', icon: Icons.flight_takeoff, color: Colors.greenAccent),
     ];
 

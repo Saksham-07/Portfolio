@@ -30,14 +30,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins: # clean URLs (/retro instead of /#/retro)
+    sdk: flutter
 
   # Routing
   go_router: any
 
-  iconsax: ^0.0.8
-
   # UI & Utilities
-  google_fonts: any
   url_launcher: any
   video_player: ^2.14.0
 
@@ -66,6 +65,28 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/screenshots/
+
+  # Bundled (SIL Open Font License, see assets/fonts/OFL-*.txt). Naming the mono family
+  # `monospace` makes every existing `fontFamily: 'monospace'` a real monospace on the web.
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-500.ttf
+          weight: 500
+        - asset: assets/fonts/Archivo-700.ttf
+          weight: 700
+        - asset: assets/fonts/Archivo-900.ttf
+          weight: 900
+    - family: monospace
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-500.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-800.ttf
+          weight: 800
+    - family: Silkscreen
+      fonts:
+        - asset: assets/fonts/Silkscreen-700.ttf
+          weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

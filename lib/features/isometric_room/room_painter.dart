@@ -8,15 +8,25 @@ import 'room_models.dart';
 
 /// Grid -> screen projection. `s` is half a tile's width in px.
 class Iso {
-  Iso(Size size) : s = _scale(size) {
-    ox = size.width / 2;
+  final Size size;
+
+  /// Anchors of the floating labels.
+  Offset propLabel(Prop o) => p(o.rect.center.dx, o.rect.center.dy, o.topZ + 0.75);
+  Offset doorLabel(Door d) => wall(d.wall, d.u + d.w / 2, 2.75);
+
+  /// On phones the room is drawn larger than the screen and the camera follows [focus] sideways.
+  Iso(this.size, {Offset? focus}) : s = _scale(size) {
+    final half = roomSize * s + 16;
+    ox = focus == null || half * 2 <= size.width
+        ? size.width / 2
+        : (size.width / 2 - (focus.dx - focus.dy) * s).clamp(size.width - half, half);
     final usable = size.height - hudTop - hudBottom;
     oy = hudTop + (usable - (roomSize + wallHeight + slab) * s) / 2 + wallHeight * s;
   }
-  static const hudTop = 58.0, hudBottom = 62.0, slab = 0.35;
+  static const hudTop = 66.0, hudBottom = 66.0, slab = 0.35;
   static double _scale(Size size) => math.max(
       1.0,
-      math.min(size.width / (2 * roomSize + 1.4),
+      math.min(size.width / (size.width < 600 ? 9.6 : 2 * roomSize + 1.4),
           (size.height - hudTop - hudBottom) / (roomSize + wallHeight + slab)));
 
   final double s;
@@ -64,8 +74,26 @@ class _Item {
 
 const _bookColors = [0xFFB45F4F, 0xFF4F7A9B, 0xFFD8B26A, 0xFF5E8C6A, 0xFF7A6A9E, 0xFFC98B5A, 0xFFE8E2D4, 0xFF3F7F80];
 
+TextPainter _labelText(String text, bool small, Color color) => TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(fontFamily: 'Archivo', color: color, fontSize: small ? 9.5 : 11, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+/// Where a floating label is drawn, and so where it can be tapped: kept whole at the screen edge, null when
+/// what it names is off-camera.
+Rect? labelRect(Size screen, Offset anchor, String text, {bool small = false}) {
+  final tp = _labelText(text, small, Colors.white);
+  final w = tp.width + (small ? 16 : 24), edge = w / 2 + 6;
+  if (anchor.dx < 0 || anchor.dx > screen.width || screen.width < edge * 2) return null;
+  return Rect.fromCenter(
+      center: Offset(anchor.dx.clamp(edge, screen.width - edge), anchor.dy), width: w, height: tp.height + (small ? 8 : 12));
+}
+
 class RoomPainter extends CustomPainter {
-  RoomPainter(this.iso, this.room, this.pos, this.near, this.moving, this.t, {this.seat, this.sit = 0, this.playing, this.pose = const Pose(), this.say, this.sayAlpha = 1});
+  RoomPainter(this.iso, this.room, this.pos, this.near, this.moving, this.t, {this.seat, this.sit = 0, this.playing, this.pose = const Pose(), this.say, this.sayAlpha = 1, this.look = const Offset(0, 1), this.dpr = 1});
   final Iso iso;
   final RoomDef room;
   final Offset pos;
@@ -78,6 +106,9 @@ class RoomPainter extends CustomPainter {
   final Pose pose; // lying / falling / tumbling animation state
   final String? say; // speech bubble over his head
   final double sayAlpha;
+
+  final Offset look; // grid direction he last walked in
+  final double dpr;
 
   static const _wt = 0.32; // wall thickness
   late Canvas c; // set at the start of every paint()
@@ -98,6 +129,16 @@ class RoomPainter extends CustomPainter {
   void _fill(List<Offset> pts, Color col, [double alpha = 1]) => c.drawPath(_path(pts), Paint()..color = _a(col, alpha));
 
   ui.Gradient _lin(Offset a, Offset b, List<Color> colors, [List<double>? stops]) => ui.Gradient.linear(a, b, colors, stops);
+
+  /// Gradient across a slanted face: colours stay parallel to [edge] (a wall or floor edge), so the light
+  /// falls off evenly instead of ending in a diagonal wedge.
+  ui.Gradient _across(Offset a, Offset b, Offset edge, List<Color> colors, [List<double>? stops]) {
+    final n = Offset(-edge.dy, edge.dx) / edge.distance, d = b - a;
+    return ui.Gradient.linear(a, a + n * (d.dx * n.dx + d.dy * n.dy), colors, stops);
+  }
+
+  /// Screen direction along a wall's foot.
+  Offset _along(Wall w) => _w(w, 1, 0) - _w(w, 0, 0);
 
   /// Additive soft glow: the "bloom" of a light source.
   void _bloom(Path path, Color col, double sigma, double alpha) {
@@ -140,26 +181,80 @@ class RoomPainter extends CustomPainter {
     c = canvas;
     _mir = false;
     _background(size);
-    _slab();
-    _floor();
-    _wallAO();
-    _walls();
-    for (final d in room.decals) {
-      _decal(d);
-    }
-    for (final d in room.doors) {
-      _door(d);
-    }
-    _floorLight();
+    _shell();
+    _ambient();
     final items = _sorted(_items());
     _reflections(items);
-    _shadows();
+    _playerShadow();
     _rings();
     for (final i in items) {
       i.draw();
     }
     _labels();
     _speech(size);
+  }
+
+  static ui.Image? _shellImg;
+  static Object? _shellKey;
+
+  /// Everything that never moves (floor, walls, windows, light pools) is painted once per room and size,
+  /// then reused as an image: the blurs in it are too slow to redo every frame.
+  void _shell() {
+    final s = iso.s;
+    final area = Rect.fromLTRB(iso.ox - 9.8 * s, iso.oy - 4.8 * s, iso.ox + 9.8 * s, iso.oy + 11 * s);
+    final key = (room, s, dpr);
+    if (_shellImg == null || _shellKey != key) {
+      final rec = ui.PictureRecorder(), screen = c;
+      c = Canvas(rec)
+        ..scale(dpr)
+        ..translate(-area.left, -area.top);
+      _slab();
+      _floor();
+      _wallAO();
+      _walls();
+      room.decals.forEach(_decal);
+      room.doors.forEach(_door);
+      _floorLight();
+      _propShadows();
+      c = screen;
+      final pic = rec.endRecording();
+      _shellImg?.dispose();
+      _shellImg = pic.toImageSync((area.width * dpr).ceil(), (area.height * dpr).ceil());
+      _shellKey = key;
+      pic.dispose();
+    }
+    final img = _shellImg!;
+    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        area.topLeft & Size(img.width / dpr, img.height / dpr), Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  /// Small signs of life: twinkling stars, a shooting star now and then, dust drifting in the light.
+  void _ambient() {
+    for (final d in room.windows) {
+      final w = d.wall;
+      c.save();
+      c.clipPath(_path(_wq(w, d.u, d.z, d.u + d.w, d.z + d.h)));
+      for (var i = 0; i < 7; i++) {
+        final su = d.u + d.w * (((i * 41 + 13) % 97) / 97), sz = d.z + d.h * (0.6 + 0.36 * (((i * 59 + 7) % 89) / 89));
+        final k = 0.5 + 0.5 * math.sin(t * (1.1 + i * 0.23) + i * 2.1);
+        c.drawCircle(_w(w, su, sz), 0.6 + 1.2 * k, Paint()..color = _a(Colors.white, 0.15 + 0.75 * k));
+      }
+      final f = (t % 11) / 0.9; // one streak every 11 s
+      if (f < 1) {
+        Offset at(double k) => _w(w, d.u + d.w * (0.1 + 0.7 * k), d.z + d.h * (0.96 - 0.22 * k));
+        c.drawLine(at(math.max(0, f - 0.22)), at(f), Paint()
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round
+          ..color = _a(Colors.white, math.sin(f * math.pi)));
+      }
+      c.restore();
+    }
+    for (var i = 0; i < 14; i++) {
+      final x = 0.8 + (i * 2.71) % 6.4 + 0.3 * math.sin(t * 0.31 + i), y = 0.8 + (i * 4.37) % 6.4 + 0.3 * math.cos(t * 0.27 + i * 1.7);
+      final z = (i * 0.61 + t * 0.07) % 2.6;
+      c.drawCircle(iso.p(x, y, z), math.max(0.8, iso.s * 0.022),
+          Paint()..color = _a(shade(_accent, 1.4), 0.4 * math.sin(z / 2.6 * math.pi)));
+    }
   }
 
   void _background(Size size) {
@@ -279,9 +374,9 @@ class RoomPainter extends CustomPainter {
   void _wallAO() {
     const n = roomSize, d = 1.2;
     final l = [iso.p(0, 0), iso.p(d, 0), iso.p(d, n), iso.p(0, n)];
-    c.drawPath(_path(l), Paint()..shader = _lin(iso.p(0, n / 2), iso.p(d, n / 2), const [Color(0x66000000), Color(0x00000000)]));
+    c.drawPath(_path(l), Paint()..shader = _across(iso.p(0, n / 2), iso.p(d, n / 2), _along(Wall.left), const [Color(0x66000000), Color(0x00000000)]));
     final r = [iso.p(0, 0), iso.p(n, 0), iso.p(n, d), iso.p(0, d)];
-    c.drawPath(_path(r), Paint()..shader = _lin(iso.p(n / 2, 0), iso.p(n / 2, d), const [Color(0x55000000), Color(0x00000000)]));
+    c.drawPath(_path(r), Paint()..shader = _across(iso.p(n / 2, 0), iso.p(n / 2, d), _along(Wall.right), const [Color(0x55000000), Color(0x00000000)]));
   }
 
   // ---- walls -----------------------------------------------------------------------
@@ -293,12 +388,12 @@ class RoomPainter extends CustomPainter {
           ? [iso.p(0, 0, h), iso.p(0, n, h), iso.p(0, n), iso.p(0, 0)]
           : [iso.p(0, 0, h), iso.p(n, 0, h), iso.p(n, 0), iso.p(0, 0)];
       final base = left ? room.wallL : room.wallR;
-      final mid = (quad[0] + quad[2]) / 2;
+      final w = left ? Wall.left : Wall.right;
       c.drawPath(
           _path(quad),
           Paint()
-            ..shader = _lin(Offset(mid.dx, iso.p(0, 0, h).dy), Offset(mid.dx, iso.p(n, n).dy),
-                [shade(base, 1.12), base, shade(base, 0.7)], const [0, 0.5, 1]));
+            ..shader = _across(_w(w, 0, h), _w(w, 0, 0), _along(w),
+                [shade(base, 1.12), base, shade(base, 0.78)], const [0, 0.5, 1]));
       // panel seams
       final seam = Paint()..color = const Color(0x22000000)..strokeWidth = 1;
       final hi = Paint()..color = const Color(0x10FFFFFF)..strokeWidth = 1;
@@ -308,9 +403,8 @@ class RoomPainter extends CustomPainter {
         c.drawLine(a.translate(1, 0), b.translate(1, 0), hi);
       }
       // LED cove wash from the top edge
-      final w = left ? Wall.left : Wall.right;
-      final wash = _wq(w, 0, h - 1.1, n, h);
-      c.drawPath(_path(wash), Paint()..shader = _lin(_w(w, n / 2, h), _w(w, n / 2, h - 1.1), [_a(_accent, 0.26), _a(_accent, 0)]));
+      final wash = _wq(w, 0, h - 1.5, n, h);
+      c.drawPath(_path(wash), Paint()..shader = _across(_w(w, 0, h), _w(w, 0, h - 1.5), _along(w), [_a(_accent, 0.3), _a(_accent, 0.08), _a(_accent, 0)], const [0, 0.5, 1]));
       // skirting board with a soft LED
       _fill(_wq(w, 0, 0, n, 0.15), const Color(0xFF0C0F14));
       _led(_w(w, 0, 0.17), _w(w, n, 0.17), _accent, width: math.max(1.2, iso.s * 0.03), glow: 0.5);
@@ -340,7 +434,7 @@ class RoomPainter extends CustomPainter {
           final a = d.u + d.w * i / folds, b = d.u + d.w * (i + 1) / folds;
           final q = _wq(w, a, d.z, b, z1);
           final base = shade(d.c1, i.isEven ? 1.0 : 0.82);
-          c.drawPath(_path(q), Paint()..shader = _lin(q[3], q[0], [_a(base, 0.62), _a(shade(base, 0.85), 0.42)]));
+          c.drawPath(_path(q), Paint()..shader = _across(q[3], q[0], _along(w), [_a(base, 0.62), _a(shade(base, 0.85), 0.42)]));
         }
       case DecalKind.painting:
         _art(d);
@@ -365,9 +459,9 @@ class RoomPainter extends CustomPainter {
       case DecalKind.light:
         // wall sconce: emissive bar + soft up/down light cones
         final up = [_w(w, d.u - 0.02, z1), _w(w, d.u + d.w + 0.02, z1), _w(w, d.u + 0.6, z1 + 0.95), _w(w, d.u - 0.5, z1 + 0.95)];
-        c.drawPath(_path(up), Paint()..shader = _lin(_w(w, d.u, z1), _w(w, d.u, z1 + 0.95), [_a(d.c1, 0.32), _a(d.c1, 0)]));
+        c.drawPath(_path(up), Paint()..shader = _across(_w(w, d.u, z1), _w(w, d.u, z1 + 0.95), _along(w), [_a(d.c1, 0.32), _a(d.c1, 0)]));
         final dn = [_w(w, d.u - 0.02, d.z), _w(w, d.u + d.w + 0.02, d.z), _w(w, d.u + 0.6, d.z - 0.95), _w(w, d.u - 0.5, d.z - 0.95)];
-        c.drawPath(_path(dn), Paint()..shader = _lin(_w(w, d.u, d.z), _w(w, d.u, d.z - 0.95), [_a(d.c1, 0.32), _a(d.c1, 0)]));
+        c.drawPath(_path(dn), Paint()..shader = _across(_w(w, d.u, d.z), _w(w, d.u, d.z - 0.95), _along(w), [_a(d.c1, 0.32), _a(d.c1, 0)]));
         final bar = _wq(w, d.u, d.z, d.u + d.w, z1);
         _bloom(_path(bar), d.c1, iso.s * 0.35, 0.7);
         _fill(bar, shade(d.c1, 1.2));
@@ -382,7 +476,7 @@ class RoomPainter extends CustomPainter {
     c.drawPath(
         _path(glass),
         Paint()
-          ..shader = _lin(_w(w, d.u, z1), _w(w, d.u, d.z),
+          ..shader = _across(_w(w, d.u, z1), _w(w, d.u, d.z), _along(w),
               const [Color(0xFF060A1C), Color(0xFF16204A), Color(0xFF4A3C7A), Color(0xFFE58A86)], const [0, 0.5, 0.82, 1]));
     // stars
     for (var i = 0; i < 16; i++) {
@@ -481,7 +575,7 @@ class RoomPainter extends CustomPainter {
     c.drawPath(
         _path(glass),
         Paint()
-          ..shader = _lin(_w(w, d.u, 2.4), _w(w, d.u, 0), [_a(shade(_accent, 0.5), 0.85), const Color(0xFF0E1822)]));
+          ..shader = _across(_w(w, d.u, 2.4), _w(w, d.u, 0), _along(w), [_a(shade(_accent, 0.5), 0.85), const Color(0xFF0E1822)]));
     _fill([_w(w, d.u, 2.4), _w(w, d.u + d.w * 0.4, 2.4), _w(w, d.u + d.w * 0.1, 0), _w(w, d.u, 0)], Colors.white, 0.08);
     final seam = Paint()..color = const Color(0xFF0C1015)..strokeWidth = math.max(2, iso.s * 0.05);
     c.drawLine(_w(w, d.u + d.w / 2, 0), _w(w, d.u + d.w / 2, 2.4), seam);
@@ -508,7 +602,7 @@ class RoomPainter extends CustomPainter {
         a = iso.p(d.u + d.w / 2, 0);
         b = iso.p(d.u + d.w / 2 + len * 0.4, len);
       }
-      c.drawPath(_path(quad), Paint()..shader = _lin(a, b, const [Color(0x449FC4FF), Color(0x009FC4FF)]));
+      c.drawPath(_path(quad), Paint()..shader = _across(a, b, _along(d.wall), const [Color(0x449FC4FF), Color(0x009FC4FF)]));
     }
     // door thresholds glow on the floor
     for (final d in room.doors) {
@@ -524,7 +618,7 @@ class RoomPainter extends CustomPainter {
         a = iso.p(r.center.dx, 0);
         b = iso.p(r.center.dx, 1.6);
       }
-      c.drawPath(_path(q), Paint()..shader = _lin(a, b, [_a(_accent, 0.32), _a(_accent, 0)]));
+      c.drawPath(_path(q), Paint()..shader = _across(a, b, _along(d.wall), [_a(_accent, 0.32), _a(_accent, 0)]));
     }
     // light pools under lamps / screens (additive)
     for (final o in room.props) {
@@ -561,23 +655,28 @@ class RoomPainter extends CustomPainter {
     c.restore();
   }
 
-  void _shadows() {
+  void _floorQuad(Rect r, Paint p) =>
+      c.drawPath(_path([iso.p(r.left, r.top), iso.p(r.right, r.top), iso.p(r.right, r.bottom), iso.p(r.left, r.bottom)]), p);
+
+  void _playerShadow() => _floorQuad(
+      Rect.fromCenter(center: pos + const Offset(0.1, 0.1), width: 0.62, height: 0.62),
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, iso.s * 0.14));
+
+  void _propShadows() {
     final soft = Paint()
       ..color = const Color(0x40000000)
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, iso.s * 0.2);
     final tight = Paint()
       ..color = const Color(0x55000000)
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, iso.s * 0.07);
-    void quad(Rect r, Paint p) =>
-        c.drawPath(_path([iso.p(r.left, r.top), iso.p(r.right, r.top), iso.p(r.right, r.bottom), iso.p(r.left, r.bottom)]), p);
     for (final o in room.props) {
       for (final q in o.parts.where((q) => q.z < 0.15 && !q.plant)) {
-        quad(q.rect.inflate(0.16).shift(const Offset(0.14, 0.14)), soft);
-        quad(q.rect.inflate(0.03), tight);
+        _floorQuad(q.rect.inflate(0.16).shift(const Offset(0.14, 0.14)), soft);
+        _floorQuad(q.rect.inflate(0.03), tight);
       }
     }
-    final pr = Rect.fromCenter(center: pos, width: 0.5, height: 0.5);
-    quad(pr.inflate(0.06).shift(const Offset(0.1, 0.1)), soft);
   }
 
   /// Pulsing floor rings around anything you can interact with.
@@ -758,7 +857,8 @@ class RoomPainter extends CustomPainter {
       final dirx = math.cos(lf.ang), diry = math.sin(lf.ang);
       final base = _p(ctr.dx, ctr.dy, q.z);
       final reach = q.w / 2 * lf.reach * 1.6;
-      final tip = _p(ctr.dx + dirx * reach, ctr.dy + diry * reach, q.z + q.h * lf.len);
+      final sway = 0.035 * math.sin(t * 1.1 + lf.ang + ctr.dx);
+      final tip = _p(ctr.dx + dirx * reach + sway, ctr.dy + diry * reach - sway, q.z + q.h * lf.len);
       final ctl = _p(ctr.dx + dirx * reach * 0.25, ctr.dy + diry * reach * 0.25, q.z + q.h * lf.len * 1.05);
       final n = Offset(-(tip.dy - base.dy), tip.dx - base.dx);
       final nn = n / n.distance * iso.s * 0.16;
@@ -800,7 +900,7 @@ class RoomPainter extends CustomPainter {
             Paint()..color = _a(shade(d.c2, 1.3), 0.16));
         final bar = Paint()..color = const Color(0x55FFFFFF)..strokeWidth = math.max(1.2, iso.s * 0.05)..strokeCap = StrokeCap.round;
         for (final (v, len) in [(0.26, 0.5), (0.44, 0.7), (0.62, 0.36)]) {
-          c.drawLine(at(0.1, v), at(0.1 + len * 0.8, v), bar);
+          c.drawLine(at(0.1, v), at(0.1 + len * (0.72 + 0.18 * math.sin(t * 0.9 + v * 9)), v), bar);
         }
         }
         c.drawPath(_path([quad[0], Offset.lerp(quad[0], quad[1], 0.4)!, Offset.lerp(quad[3], quad[2], 0.12)!, quad[3]]), Paint()..color = const Color(0x10FFFFFF));
@@ -903,7 +1003,9 @@ class RoomPainter extends CustomPainter {
     final base = iso.p(pos.dx, pos.dy); // floor point under the hip
     final k = sit;
     final f = seat?.face ?? const Offset(0, 1);
-    final front = seat == null || k < 0.5 || pose.lie > 0.3 || f.dx + f.dy > 0; // facing the camera?
+    final walking = pose.neutral && k < 0.5; // on his feet: he faces the way he walks
+    final front = walking ? look.dx + look.dy > -0.3 : (seat == null || k < 0.5 || pose.lie > 0.3 || f.dx + f.dy > 0); // facing the camera?
+    final turn = walking ? ((look.dx - look.dy) / math.max(0.01, look.distance)).clamp(-1.0, 1.0) : 0.0; // -1 left ... 1 right
     final fwd = Offset((f.dx - f.dy) * s, (f.dx + f.dy) * s / 2); // screen vector for one tile forward
     double y(double z) => base.dy - sg * z * s;
     Offset up(Offset o, double z) => Offset(o.dx, o.dy - sg * z * s);
@@ -948,6 +1050,28 @@ class RoomPainter extends CustomPainter {
         final footSit = up(base + lat + fwd * 0.5, 0);
         final knee = Offset.lerp(kneeStand, kneeSit, k)!, foot = Offset.lerp(footStand, footSit, k)!;
         c.drawPath(Path()..moveTo(legTop.dx, legTop.dy)..lineTo(knee.dx, knee.dy)..lineTo(foot.dx, foot.dy), leg);
+        // sneakers with an accent sole
+        final shoe = Rect.fromCenter(center: foot.translate(turn * 0.05 * s, 0.01 * sg * s), width: 0.23 * s, height: 0.14 * s);
+        c.drawRRect(RRect.fromRectAndRadius(shoe.translate(0, 0.03 * sg * s), Radius.circular(0.07 * s)), Paint()..color = _accent);
+        c.drawRRect(RRect.fromRectAndRadius(shoe, Radius.circular(0.07 * s)), Paint()..color = const Color(0xFFE8ECF3));
+      }
+    }
+
+    void arms() {
+      final sleeve = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.125 * s
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xFF3B465D);
+      for (final side in [-1.0, 1.0]) {
+        // swing opposite to the leg on the same side; hands rest on the knees when seated
+        final swing = moving && k == 0 ? math.sin(t * 12 + (side > 0 ? math.pi : 0)) : math.sin(t * 1.6) * 0.06;
+        final shoulder = up(base + Offset(side * 0.25 * s, 0), hipZ + 0.5);
+        final elbow = up(base + Offset((side * 0.32 + swing * 0.05 * turn) * s, 0) + fwd * (0.12 * k), hipZ + 0.24 + 0.03 * swing);
+        final hand = up(base + Offset((side * (0.3 - 0.12 * k) + swing * 0.14 * turn) * s, 0) + fwd * (0.36 * k), hipZ + 0.02 + 0.07 * swing.abs() + 0.1 * k);
+        c.drawPath(Path()..moveTo(shoulder.dx, shoulder.dy)..lineTo(elbow.dx, elbow.dy)..lineTo(hand.dx, hand.dy), sleeve);
+        c.drawCircle(hand, 0.075 * s, Paint()..color = const Color(0xFFD5DBE6));
       }
     }
 
@@ -961,12 +1085,12 @@ class RoomPainter extends CustomPainter {
       c.drawCircle(headC, 0.235 * s, Paint()..shader = ui.Gradient.radial(headC.translate(-0.07 * s, -0.08 * sg * s), 0.3 * s, const [Color(0xFFE8ECF3), Color(0xFF8D97A8)]));
       if (front) {
         final visor = RRect.fromRectAndRadius(
-            Rect.fromPoints(Offset(base.dx - 0.17 * s, y(hipZ + 0.8)), Offset(base.dx + 0.17 * s, y(hipZ + 0.95))), Radius.circular(0.06 * s));
+            Rect.fromPoints(Offset(base.dx - 0.17 * s, y(hipZ + 0.8)), Offset(base.dx + 0.17 * s, y(hipZ + 0.95))).translate(turn * 0.07 * s, 0), Radius.circular(0.06 * s));
         c.drawRRect(visor, Paint()..color = const Color(0xFF0B1018));
         if (!_mir) {
           // eyes closed (a flat line) while asleep, a bright visor otherwise
           final asleep = pose.lie > 0.6;
-          c.drawLine(Offset(base.dx - 0.11 * s, y(hipZ + 0.875)), Offset(base.dx + 0.11 * s, y(hipZ + 0.875)),
+          c.drawLine(Offset(base.dx + (turn * 0.07 - 0.11) * s, y(hipZ + 0.875)), Offset(base.dx + (turn * 0.07 + 0.11) * s, y(hipZ + 0.875)),
               Paint()..color = asleep ? _a(shade(_accent, 1.3), 0.35) : shade(_accent, 1.3)..strokeWidth = math.max(1.5, s * 0.05)..strokeCap = StrokeCap.round);
         }
       } else {
@@ -979,9 +1103,12 @@ class RoomPainter extends CustomPainter {
     if (front && k > 0.5 && pose.lie < 0.3) {
       torsoAndHead();
       legs();
+      arms();
     } else {
       legs();
+      if (!front) arms(); // seen from behind, his arms are on the far side
       torsoAndHead();
+      if (front) arms();
     }
     c.restore();
     if (pose.alpha < 1) c.restore();
@@ -1009,13 +1136,14 @@ class RoomPainter extends CustomPainter {
       if (o.label == null) continue;
       final hot = o == near;
       final top = iso.p(o.rect.center.dx, o.rect.center.dy, o.topZ + 0.06);
-      final at = iso.p(o.rect.center.dx, o.rect.center.dy, o.topZ + 0.75);
+      final at = iso.propLabel(o);
+      if (labelRect(iso.size, at, o.label!) == null) continue; // off-camera
       c.drawLine(at, top, Paint()..color = _a(_accent, hot ? 0.9 : 0.5)..strokeWidth = 1);
       c.drawCircle(top, 2.5, Paint()..color = shade(_accent, 1.3));
       _pill(at.translate(0, hot ? math.sin(t * 5) * 2 : 0), o.label!, hot: hot);
     }
     for (final d in room.doors) {
-      _pill(_w(d.wall, d.u + d.w / 2, 2.75), d.label, small: true);
+      _pill(iso.doorLabel(d), d.label, small: true);
     }
   }
 
@@ -1044,16 +1172,11 @@ class RoomPainter extends CustomPainter {
     tp.paint(c, box.topLeft + const Offset(padX, padY));
   }
 
-  void _pill(Offset at, String text, {bool hot = false, bool small = false}) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(color: hot ? const Color(0xFF06121A) : Colors.white, fontSize: small ? 9.5 : 11, fontWeight: FontWeight.w700, letterSpacing: 1.1),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final r = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: at, width: tp.width + (small ? 16 : 24), height: tp.height + (small ? 8 : 12)), const Radius.circular(20));
+  void _pill(Offset anchor, String text, {bool hot = false, bool small = false}) {
+    final rect = labelRect(iso.size, anchor, text, small: small);
+    if (rect == null) return;
+    final tp = _labelText(text, small, hot ? const Color(0xFF06121A) : Colors.white);
+    final r = RRect.fromRectAndRadius(rect, const Radius.circular(20));
     c.drawRRect(r.shift(const Offset(0, 3)), Paint()..color = const Color(0x66000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
     c.drawRRect(r, Paint()..color = hot ? shade(_accent, 1.1) : const Color(0xCC0B111A));
     c.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = _a(shade(_accent, 1.2), hot ? 1 : 0.6));

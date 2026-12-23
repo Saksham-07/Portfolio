@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/portfolio_data.dart';
+
 const String resumeFileName = 'Saksham_Bir_Singh_Resume.pdf';
 
 /// Opens the resume PDF served from web/ in a new tab.
-Future<void> openResume() => _open(Uri.base.resolve(resumeFileName));
+Future<void> openResume() => _open(Uri.base.resolve('/$resumeFileName'));
 
 Future<void> _open(Uri uri) => launchUrl(uri, webOnlyWindowName: '_blank');
 
@@ -34,8 +36,7 @@ class ContactWindow extends StatelessWidget {
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5, height: 1.1)),
             const SizedBox(height: 8),
             const Text(
-              'Flutter developer with 2.5+ years shipping a production ERP used on real factory floors. '
-              'Open to Flutter / mobile roles — on-site, hybrid or remote, and open to relocating.',
+              contactPitch,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.5, color: Colors.black87),
             ),
             const SizedBox(height: 22),

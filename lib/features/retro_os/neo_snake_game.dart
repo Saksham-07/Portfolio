@@ -79,6 +79,7 @@ class _NeoSnakeGameState extends State<NeoSnakeGame> {
   }
 
   void _gameTick() {
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return; // window minimised: pause
     _direction = _nextDirection;
     final newHead = math.Point(_snake.first.x + _direction.x, _snake.first.y + _direction.y);
 

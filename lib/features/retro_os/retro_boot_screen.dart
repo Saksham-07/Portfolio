@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import 'widgets/press_box.dart';
+
 class RetroBootScreen extends StatefulWidget {
   final VoidCallback onBootComplete;
 
@@ -22,7 +24,7 @@ class _RetroBootScreenState extends State<RetroBootScreen> {
     "LOADING KATAMARI_PHYSICS.DLL...",
     "WARMING UP THE CRT DISPLAY...",
     "INITIALIZING WORK_STUFF🤫...",
-    "WELCOME TO SAKSHAM's PROTFOLIO."
+    "WELCOME TO SAKSHAM'S PORTFOLIO."
   ];
 
   @override
@@ -112,8 +114,8 @@ class _RetroBootScreenState extends State<RetroBootScreen> {
                       "SAKSHAM OS",
                       style: TextStyle(
                         fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.5,
+                        fontFamily: pixelFont,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -155,6 +157,8 @@ class _RetroBootScreenState extends State<RetroBootScreen> {
                       height: 20,
                       child: Text(
                         _status,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,

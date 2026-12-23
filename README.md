@@ -4,7 +4,7 @@ An interactive portfolio built entirely in **Flutter Web**. You can explore it a
 
 **[▶ Live site: sakshamsportfolio.web.app](https://sakshamsportfolio.web.app)** · **[Resume (PDF)](https://sakshamsportfolio.web.app/Saksham_Bir_Singh_Resume.pdf)** · **[LinkedIn](https://www.linkedin.com/in/saksham-bir-singh)**
 
-> Flutter developer with 2.5+ years of experience shipping a production ERP for garment manufacturing: analytics dashboards, multi-stage QA audits, RFID inventory, and HR self-service. **Open to new roles and relocation.**
+> Flutter developer with 3+ years of experience building Android and iOS apps. Builds PPMS, a garment-manufacturing app used daily by ~1,400 employees across 13 factories: analytics dashboards, multi-stage QA audits, RFID inventory, and HR self-service. **Open to new roles and relocation.**
 
 <img src="docs/screenshots/landing.jpg" alt="Landing screen: pick Retro OS or the 2D room">
 
@@ -37,10 +37,10 @@ Both modes read from one data file (`lib/core/portfolio_data.dart`), so content 
 
 | | | | |
 |:-:|:-:|:-:|:-:|
-| <img src="assets/screenshots/ppms_financeDash1.jpg" width="190"> | <img src="assets/screenshots/ppms_Merchandising1.jpg" width="190"> | <img src="assets/screenshots/rfid_reader.jpg" width="190"> | <img src="assets/screenshots/velvet_home.jpg" width="190"> |
-| **Enterprise Analytics**<br>Finance & budget-vs-actual dashboards | **Merchandising Analytics**<br>Order, buyer & shipment intelligence | **RFID Inventory Engine**<br>Native Android app for Zebra RFD40 | **Velvet Ledger**<br>Offline personal expense tracker |
+| <img src="assets/screenshots/ppms_financeDash1.jpg" width="190"> | <img src="assets/screenshots/ppms_Merchandising1.jpg" width="190"> | <img src="assets/screenshots/rfid_reader.jpg" width="190"> | <img src="assets/screenshots/money_home.jpg" width="190"> |
+| **Enterprise Analytics**<br>Finance & budget-vs-actual dashboards | **Merchandising Analytics**<br>Order, buyer & shipment intelligence | **RFID Inventory Engine**<br>Native Android app for Zebra RFD40 | **[Money Decisions](https://github.com/Saksham-07/money-decisions)**<br>React Native finance calculator |
 
-The live site also covers **Quality & Audit Systems**, **ESS & HR Operations**, **Workforce Welfare** and **Brandforge** (a Django logo studio).
+The live site also covers **Quality & Audit Systems**, **ESS & HR Operations**, **Workforce Welfare**, **Velvet Ledger** (an offline expense tracker) and **Brandforge** (a Django logo studio).
 
 <sub>The company app screenshots were recreated against a mock server with invented data. No real company or employee data is shown.</sub>
 

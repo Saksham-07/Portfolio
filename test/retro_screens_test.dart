@@ -5,6 +5,8 @@ import 'package:protfolio/features/isometric_room/isometric_room_view.dart';
 import 'package:protfolio/features/isometric_room/holo_panels.dart';
 import 'package:protfolio/features/isometric_room/room_models.dart';
 import 'package:protfolio/features/isometric_room/room_painter.dart';
+import 'package:protfolio/features/retro_os/neo_memory_game.dart';
+import 'package:protfolio/features/retro_os/neo_minesweeper.dart';
 import 'package:protfolio/features/retro_os/neo_snake_game.dart';
 import 'package:protfolio/features/retro_os/contact_window.dart';
 import 'package:protfolio/features/retro_os/neo_terminal.dart';
@@ -40,7 +42,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'skills');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
-      expect(find.textContaining('Flutter, Django'), findsOneWidget);
+      expect(find.textContaining('Flutter, Dart, Kotlin'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -51,6 +53,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: IsometricRoomView(intro: false)));
       await tester.pump();
       for (final topic in ['PROJECTS', 'CONTACT', 'GAMES', 'ABOUT']) {
+        await tester.pump(const Duration(milliseconds: 300)); // let the chip row finish centring the last room
         await tester.ensureVisible(find.text(topic));
         await tester.pump();
         await tester.tap(find.text(topic));
@@ -64,14 +67,14 @@ void main() {
       await tester.tap(find.text('PROJECTS'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('PRESS E'), findsNothing);
+      expect(find.textContaining('OPEN '), findsNothing);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
       for (var i = 0; i < 7; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
-      expect(find.text('PRESS E: PROJECTS'), findsOneWidget);
+      expect(find.text('OPEN PROJECTS'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
       // walks to the chair, sits (~0.6s), then the panel slides in
       expect(find.byType(HoloProjects), findsNothing);
@@ -80,7 +83,7 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(HoloProjects), findsOneWidget);
-      expect(find.text('PRESS E: PROJECTS'), findsNothing); // seated: no walk-up prompt
+      expect(find.text('OPEN PROJECTS'), findsNothing); // seated: no walk-up prompt
       // close -> he stands back up
       await tester.tap(find.byIcon(Icons.close_rounded));
       for (var i = 0; i < 6; i++) {
@@ -99,13 +102,13 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const MaterialApp(home: IsometricRoomView(intro: false)));
       await tester.pump();
-      final iso = Iso(Size(size.width, size.height - kToolbarHeight));
+      final iso = Iso(Size(size.width, size.height - kToolbarHeight), focus: rooms[0].spawn);
       final spot = iso.p(1.6, 1.2); // leftmost end of the TV's reach
       await tester.tapAt(Offset(spot.dx, spot.dy + kToolbarHeight));
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.text('PRESS E: ABOUT ME'), findsOneWidget);
+      expect(find.text('OPEN ABOUT ME'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
       for (var i = 0; i < 60 && find.byType(HoloAbout).evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -125,13 +128,13 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const MaterialApp(home: IsometricRoomView(intro: false)));
       await tester.pump();
-      final iso = Iso(Size(size.width, size.height - kToolbarHeight));
+      final iso = Iso(Size(size.width, size.height - kToolbarHeight), focus: rooms[0].spawn);
       final spot = iso.p(1.6, 1.2);
       await tester.tapAt(Offset(spot.dx, spot.dy + kToolbarHeight));
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.text('PRESS E: ABOUT ME'), findsOneWidget);
+      expect(find.text('OPEN ABOUT ME'), findsOneWidget);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft); // still pushing into the corner...
       await tester.sendKeyEvent(LogicalKeyboardKey.keyE); // ...when E is pressed
       for (var i = 0; i < 15; i++) {
@@ -163,7 +166,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       // tap the SNAKE kiosk in the scene (body = window minus the 56px app bar)
       final kiosk = rooms[3].props.firstWhere((o) => o.act == Act.snake);
-      final c = Iso(Size(size.width, size.height - kToolbarHeight)).propBounds(kiosk).center;
+      final c = Iso(Size(size.width, size.height - kToolbarHeight), focus: rooms[3].spawn).propBounds(kiosk).center;
       await tester.tapAt(Offset(c.dx, c.dy + kToolbarHeight));
       for (var i = 0; i < 60 && find.byType(HoloGame).evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -246,4 +249,34 @@ void main() {
       }
     });
   }
+
+  testWidgets('Rooms: on a phone, tapping a label opens what the label says', (tester) async {
+    const size = Size(390, 780);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var tapped = 0;
+    final games = {Act.snake: NeoSnakeGame, Act.mines: NeoMinesweeper, Act.memory: NeoMemoryGame};
+    for (final o in rooms[3].props.where((o) => games.containsKey(o.act))) {
+      await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: const IsometricRoomView(intro: false)));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.ensureVisible(find.text('GAMES'));
+      await tester.pump();
+      await tester.tap(find.text('GAMES'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      final iso = Iso(Size(size.width, size.height - kToolbarHeight), focus: rooms[3].spawn);
+      final tag = labelRect(iso.size, iso.propLabel(o), o.label!);
+      if (tag == null) continue; // off-camera: not drawn
+      expect(tag.left >= 0 && tag.right <= size.width, isTrue, reason: '${o.label} is cut off');
+      await tester.tapAt(tag.center.translate(0, kToolbarHeight));
+      for (var i = 0; i < 60 && find.byType(HoloGame).evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(games[o.act]!), findsOneWidget, reason: '${o.label} opened something else');
+      tapped++;
+    }
+    expect(tapped, greaterThan(1));
+    await tester.pumpWidget(const SizedBox());
+  });
 }

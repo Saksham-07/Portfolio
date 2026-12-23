@@ -1,11 +1,11 @@
 {
-    "name": "protfolio",
-    "short_name": "protfolio",
+    "name": "Saksham Bir Singh — Flutter Developer",
+    "short_name": "Saksham",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B1020",
+    "theme_color": "#0B1020",
+    "description": "Interactive portfolio of Saksham Bir Singh, Flutter developer.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

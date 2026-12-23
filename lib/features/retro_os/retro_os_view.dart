@@ -18,6 +18,7 @@ import 'neo_snake_game.dart';
 import 'neo_memory_game.dart';
 import 'neo_terminal.dart';
 import 'portfolio_projects_section.dart';
+import 'widgets/press_box.dart';
 
 /// Which edge/corner of a window is being dragged to resize it.
 enum _Edge {
@@ -70,16 +71,11 @@ class _RetroOSViewState extends State<RetroOSView> {
       final media = MediaQuery.of(context);
       final isMobile = media.size.width < 600;
       final top = media.padding.top;
-      // Desktop: open beside the icon columns so every desktop icon stays visible without moving the window.
+      // Desktop: leave some wallpaper showing beside the first window.
       Rect? bounds;
       if (!isMobile) {
-        const iconW = 90.0, iconH = 96.0, gap = 24.0, iconCount = 7;
-        final colHeight = (media.size.height - top - 24 - 88).clamp(120.0, double.infinity);
-        final perColumn = math.max(1, ((colHeight + gap) / (iconH + gap)).floor());
-        final columns = (iconCount / perColumn).ceil();
-        final left = 24 + columns * iconW + (columns - 1) * gap + 28;
-        final width = math.min(media.size.width - left - 32, 820.0);
-        bounds = Rect.fromLTWH(left, top + 16, math.max(width, 360.0), media.size.height - top - 110);
+        final area = _workArea(media.size, top);
+        bounds = Rect.fromLTWH(area.left, area.top, math.min(area.width, 820.0), area.height);
       }
       _openWindow(
         title: 'ABOUT_ME.TXT',
@@ -90,6 +86,21 @@ class _RetroOSViewState extends State<RetroOSView> {
         bounds: bounds,
       );
     });
+  }
+
+  /// Where a big window goes: the full width on phones, beside the icon columns on desktop
+  /// (so every desktop icon stays reachable).
+  Rect _workArea(Size screen, double top) {
+    var left = 16.0;
+    if (screen.width >= 600) {
+      const iconW = 90.0, iconH = 96.0, gap = 24.0, iconCount = 7;
+      final colHeight = (screen.height - top - 24 - 88).clamp(120.0, double.infinity);
+      final perColumn = math.max(1, ((colHeight + gap) / (iconH + gap)).floor());
+      final columns = (iconCount / perColumn).ceil();
+      left = 24 + columns * iconW + (columns - 1) * gap + 28;
+    }
+    final right = screen.width >= 600 ? 32.0 : 20.0;
+    return Rect.fromLTWH(left, top + 16, math.max(screen.width - left - right, 300.0), screen.height - top - 110);
   }
 
   @override
@@ -157,11 +168,11 @@ class _RetroOSViewState extends State<RetroOSView> {
 
     // Calculate fullscreen dimensions if maximize is true
     final initialSize = maximize
-        ? Size(screenSize.width - 200, screenSize.height - topPadding - 110)
+        ? _workArea(screenSize, topPadding).size
         : Size(windowWidth, windowHeight);
 
     final initialPos = maximize
-        ? Offset(150, topPadding + 16)
+        ? _workArea(screenSize, topPadding).topLeft
         : Offset(posX, posY);
 
     final newWindow = WindowData(
@@ -301,6 +312,19 @@ class _RetroOSViewState extends State<RetroOSView> {
                 child: AnimatedMemphisBackground(),
               ),
 
+              // WALLPAPER WORDMARK, only on an empty desktop
+              if (!_openWindows.any((w) => !w.isMinimized)) Positioned.fill(
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(isMobile ? 32 : 280, 40, isMobile ? 32 : 60, 120),
+                    child: const FittedBox(
+                      child: Text('SAKSHAM\nOS', textAlign: TextAlign.center,
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 160, height: 0.9, letterSpacing: -6, color: Color(0x14000000))),
+                    ),
+                  ),
+                ),
+              ),
+
               // DESKTOP ICONS - wrap into extra columns (or rows on mobile) instead of running under the taskbar
               Positioned(
                 left: 24,
@@ -369,30 +393,25 @@ class _RetroOSViewState extends State<RetroOSView> {
                           }).toList(),
                         ),
                       ),
-                      GestureDetector(
+                      const SizedBox(width: 10),
+                      PressBox(
                         onTap: () => _openWindow(
                           title: 'CONTACT.EXE',
                           type: WindowType.contact,
                           screenSize: screenSize,
                           topPadding: topPadding,
                         ),
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF68D391),
-                              border: Border.all(color: Colors.black, width: 2),
-                            ),
-                            child: Text(
-                              isMobile ? '● HIRE ME' : '● OPEN TO WORK',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, fontFamily: 'monospace'),
-                            ),
-                          ),
+                        color: const Color(0xFF68D391),
+                        border: 2,
+                        depth: 2,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: Text(
+                          isMobile ? 'HIRE ME' : '● OPEN TO WORK',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, fontFamily: 'monospace'),
                         ),
                       ),
-                      Container(
+                      if (!isMobile) const SizedBox(width: 12),
+                      if (!isMobile) Container( // phones show the time in their own status bar
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: Colors.white,
@@ -558,65 +577,70 @@ class _RetroOSViewState extends State<RetroOSView> {
     required VoidCallback onTap,
     bool isBlack = false,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 90,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color,
-                border: Border.all(color: Colors.black, width: 3),
-                boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(4, 4))],
-              ),
-              child: Icon(icon, size: 36, color: isBlack ? Colors.white : Colors.black),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(color: Colors.black),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
+    return SizedBox(
+      width: 90,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PressBox(
+            onTap: onTap,
+            color: color,
+            label: label,
+            padding: const EdgeInsets.all(12),
+            child: Icon(icon, size: 36, color: isBlack ? Colors.white : Colors.black),
+          ),
+          const SizedBox(height: 8),
+          GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              color: Colors.black,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, fontFamily: 'monospace'),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildNeoBrutalistWindow(WindowData window, Size screenSize, double topPadding) {
-    if (window.isMinimized) return const SizedBox.shrink(); // Hide if minimized
-
     final windowColor = _getWindowColor(window.type);
 
     const pad = 10.0; // extra hit area around the window for the resize handles
     return Positioned(
+      key: ValueKey(window.id), // keeps scroll position and game state when windows are re-ordered
       left: window.position.dx - pad,
       top: window.position.dy - pad,
       width: window.size.width + 2 * pad,
       height: window.size.height + 2 * pad,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.all(pad),
-              child: _windowBody(window, windowColor, screenSize, topPadding),
-            ),
+      child: Offstage(
+        offstage: window.isMinimized, // hidden, not destroyed: a minimised game keeps its board
+        child: TickerMode(
+          enabled: !window.isMinimized, // and paused
+          child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+          curve: Curves.easeOutBack,
+          builder: (_, v, child) => Transform.scale(scale: 0.92 + 0.08 * v, child: child),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.all(pad),
+                  child: _windowBody(window, windowColor, screenSize, topPadding),
+                ),
+              ),
+              for (final e in _Edge.values) _resizeHandle(window, e, screenSize, topPadding),
+            ],
           ),
-          for (final e in _Edge.values) _resizeHandle(window, e, screenSize, topPadding),
-        ],
+        ),
+        ),
       ),
     );
   }
@@ -638,7 +662,8 @@ class _RetroOSViewState extends State<RetroOSView> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: windowColor,
+                    // only the window in front keeps its colour
+                    color: _isActive(window) ? windowColor : const Color(0xFFDDD6C9),
                     border: const Border(bottom: BorderSide(color: Colors.black, width: 4)),
                   ),
                   child: Row(
@@ -648,29 +673,32 @@ class _RetroOSViewState extends State<RetroOSView> {
                           window.title,
                           style: const TextStyle(
                             color: Colors.black,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             fontSize: 16,
-                            fontFamily: 'monospace',
-                            letterSpacing: 1.2,
+                            height: 1.1,
+                            fontFamily: pixelFont,
+                            letterSpacing: 0.5,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // 🚀 NEW: MINIMIZE BUTTON
                       _buildWindowControlButton(
                         icon: Icons.remove,
+                        label: 'Minimize',
                         onTap: () => setState(() => window.isMinimized = true),
                         color: Colors.white,
                       ),
                       const SizedBox(width: 8),
                       _buildWindowControlButton(
                         icon: window.isMaximized ? Icons.filter_none : Icons.crop_square,
+                        label: 'Maximize',
                         onTap: () => _toggleMaximize(window, screenSize, topPadding),
                         color: Colors.white,
                       ),
                       const SizedBox(width: 8),
                       _buildWindowControlButton(
                         icon: Icons.close,
+                        label: 'Close',
                         onTap: () => _closeWindow(window.id),
                         color: const Color(0xFFFF5F56),
                       ),
@@ -690,56 +718,42 @@ class _RetroOSViewState extends State<RetroOSView> {
     );
   }
 
-  Widget _buildWindowControlButton({required IconData icon, required VoidCallback onTap, required Color color}) {
-    return GestureDetector(
+  Widget _buildWindowControlButton({required IconData icon, required String label, required VoidCallback onTap, required Color color}) {
+    final size = MediaQuery.sizeOf(context).width < 600 ? 32.0 : 26.0; // finger-sized on phones
+    return PressBox(
       onTap: onTap,
-      child: Container(
-        width: 24,
-        height: 24,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: color,
-          border: Border.all(color: Colors.black, width: 2),
-          boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(2, 2))],
-        ),
-        child: Icon(icon, size: 14, color: Colors.black),
-      ),
+      color: color,
+      label: label,
+      border: 2,
+      depth: 2,
+      child: SizedBox(width: size - 4, height: size - 4, child: Icon(icon, size: 16, color: Colors.black)),
     );
   }
 
   Widget _buildStartButton() {
-    return GestureDetector(
+    return PressBox(
       onTap: () => setState(() => _isStartMenuOpen = !_isStartMenuOpen),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        decoration: BoxDecoration(
-          color: _isStartMenuOpen ? const Color(0xFFF6E05E) : Colors.white,
-          border: Border.all(color: Colors.black, width: 3),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black,
-              offset: _isStartMenuOpen ? const Offset(0, 0) : const Offset(4, 4),
-            )
-          ],
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.star, size: 18, color: Colors.black),
-            SizedBox(width: 6),
-            Text('START', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, fontFamily: 'monospace')),
-          ],
-        ),
+      color: _isStartMenuOpen ? const Color(0xFFF6E05E) : Colors.white,
+      sunk: _isStartMenuOpen,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: const Row(
+        children: [
+          Icon(Icons.star, size: 18, color: Colors.black),
+          SizedBox(width: 6),
+          Text('START', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFamily: pixelFont)),
+        ],
       ),
     );
   }
 
-  Widget _buildTaskbarTab(WindowData window) {
-    // Determine if this is the active/top-most window
-    final activeWindows = _openWindows.where((w) => !w.isMinimized);
-    final int topZ = activeWindows.isEmpty ? -1 : activeWindows.map((w) => w.zIndex).reduce(math.max);
-    final bool isActive = !window.isMinimized && window.zIndex == topZ;
+  /// The top-most window that isn't minimised.
+  bool _isActive(WindowData window) =>
+      !window.isMinimized && !_openWindows.any((w) => !w.isMinimized && w.zIndex > window.zIndex);
 
-    return GestureDetector(
+  Widget _buildTaskbarTab(WindowData window) {
+    final isActive = _isActive(window);
+
+    return PressBox(
       onTap: () {
         setState(() {
           if (window.isMinimized) {
@@ -755,15 +769,12 @@ class _RetroOSViewState extends State<RetroOSView> {
           }
         });
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      color: isActive ? _getWindowColor(window.type) : Colors.white,
+      sunk: isActive,
+      depth: 3,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 140),
-        decoration: BoxDecoration(
-          color: _getWindowColor(window.type),
-          border: Border.all(color: Colors.black, width: 3),
-          // 🚀 Active tabs look "pressed in", inactive tabs have a drop shadow
-          boxShadow: isActive ? const [] : const [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
-        ),
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
@@ -791,8 +802,8 @@ class _RetroOSViewState extends State<RetroOSView> {
             color: const Color(0xFFB794F4),
             padding: const EdgeInsets.all(16),
             child: const Text(
-              'MAIN MENU',
-              style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 18, fontFamily: 'monospace', letterSpacing: 2),
+              'SAKSHAM OS',
+              style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700, fontSize: 22, height: 1, fontFamily: pixelFont),
             ),
           ),
           const Divider(height: 4, thickness: 4, color: Colors.black),
@@ -806,7 +817,7 @@ class _RetroOSViewState extends State<RetroOSView> {
             icon: Icons.person_pin,
             title: 'ABOUT ME',
             color: const Color(0xFFFFB6B9),
-            onTap: () => _openWindow(title: 'ABOUT.TXT', type: WindowType.about, screenSize: screenSize, topPadding: topPadding, maximize: true),
+            onTap: () => _openWindow(title: 'ABOUT_ME.TXT', type: WindowType.about, screenSize: screenSize, topPadding: topPadding, maximize: true),
           ),
           _buildMenuItem(
             icon: Icons.folder,
@@ -819,6 +830,18 @@ class _RetroOSViewState extends State<RetroOSView> {
             title: 'CONTACT',
             color: const Color(0xFF68D391),
             onTap: () => _openWindow(title: 'CONTACT.EXE', type: WindowType.contact, screenSize: screenSize, topPadding: topPadding),
+          ),
+          _buildMenuItem(
+            icon: Icons.code,
+            title: 'UI LAB',
+            color: const Color(0xFF27C93F),
+            onTap: () => _openWindow(title: 'UI_LAB.EXE', type: WindowType.uilab, screenSize: screenSize, topPadding: topPadding, maximize: true),
+          ),
+          _buildMenuItem(
+            icon: Icons.terminal,
+            title: 'TERMINAL',
+            color: const Color(0xFFE2E8F0),
+            onTap: () => _openWindow(title: 'TERMINAL.EXE', type: WindowType.terminal, screenSize: screenSize, topPadding: topPadding),
           ),
           _buildMenuItem(
             icon: Icons.picture_as_pdf,
@@ -855,7 +878,7 @@ class _RetroOSViewState extends State<RetroOSView> {
       },
       hoverColor: color,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: Colors.black, width: 2)),
         ),
